@@ -5,18 +5,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
 import org.example.hwbellspring.entity.Client;
 
-import java.io.Serializable;
 
 /**
  * DTO for {@link Client}
  */
 @Data
-@Getter
-@Setter
 public class ClientCreateDto {
 
     @NotBlank

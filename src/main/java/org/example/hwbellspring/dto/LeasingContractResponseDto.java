@@ -1,8 +1,6 @@
 package org.example.hwbellspring.dto;
 
 import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -10,8 +8,6 @@ import java.util.List;
  * DTO for {@link org.example.hwbellspring.entity.LeasingContract}
  */
 @Data
-@Getter
-@Setter
 public class LeasingContractResponseDto {
     private int contractNumber;
     private CarResponseDto car;

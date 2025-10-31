@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.hwbellspring.dto.PaymentCreateDto;
+import org.example.hwbellspring.dto.PaymentResponseDto;
 import org.example.hwbellspring.entity.Payment;
 import org.example.hwbellspring.service.PaymentService;
 import org.springframework.http.ResponseEntity;
@@ -29,7 +30,18 @@ public class PaymentController {
 
     @GetMapping("/contract/{contractNumber}")
     @Operation(summary = "Платежи по договору")
-    public ResponseEntity<List<Payment>> getPaymentsByContract(@PathVariable int contractNumber) {
-        return ResponseEntity.ok(paymentService.getPaymentsByContract(contractNumber));
+    public ResponseEntity<List<PaymentResponseDto>> getPaymentsByContract(@PathVariable int contractNumber) {
+        List<Payment> payments = paymentService.getPaymentsByContract(contractNumber);
+        List<PaymentResponseDto> response = payments.stream()
+                .map(p -> {
+                    PaymentResponseDto dto = new PaymentResponseDto();
+                    dto.setPaymentNumber(p.getPaymentNumber());
+                    dto.setAmount(p.getAmount());
+                    dto.setPaid(p.isStatus());
+                    return dto;
+                })
+                .toList();
+        return ResponseEntity.ok(response);
     }
+
 }
