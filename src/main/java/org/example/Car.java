@@ -56,4 +56,9 @@ public class Car {
         this.status = status;
 
     }
+
+    @Override
+    public String toString() {
+        return brand + " " + model + " " + year + " (" + price + " ₽)";
+    }
 }

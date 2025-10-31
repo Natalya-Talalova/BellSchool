@@ -7,8 +7,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Scanner;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class Main {
+    private static final Logger ERROR_LOG = LoggerFactory.getLogger(Main.class);
+    private static final Logger INPUT_LOG = LoggerFactory.getLogger("USER_INPUT");
     private static List<Car> cars = Collections.synchronizedList(new ArrayList<>());
     private static List<Client> clients = Collections.synchronizedList(new ArrayList<>());
     private static List<LeasingContract> contracts = Collections.synchronizedList(new ArrayList<>());
@@ -27,6 +31,7 @@ public class Main {
                 checkAndCreateDatabase();
             } catch (SQLException e) {
                 System.out.println("Ошибка при создании БД: " + e.getMessage());
+                ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
             }
         }, "DB-Init-Thread");
         dbThread.start();
@@ -37,6 +42,7 @@ public class Main {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             System.out.println("Инициализация БД прервана.");
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
         }
 
         loadCars();
@@ -60,6 +66,7 @@ public class Main {
                 choice = Integer.parseInt(scanner.nextLine());
             } catch (NumberFormatException e) {
                 System.out.println("Некорректный ввод. Попробуйте снова.");
+                ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                 continue;
             }
 
@@ -106,6 +113,7 @@ public class Main {
                 choice = Integer.parseInt(scanner.nextLine());
             } catch (NumberFormatException e) {
                 System.out.println("Некорректный ввод.");
+                ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                 continue;
             }
             switch (choice) {
@@ -130,6 +138,7 @@ public class Main {
                 case 3:
                     System.out.print("Введите критерий поиска (марка, модель или год): ");
                     String search = scanner.nextLine();
+                    INPUT_LOG.info("Пользователь ввёл критерий поиска: {}", search);
                     synchronized (cars) {
                         boolean found = false;
                         for (Car c : cars) {
@@ -162,6 +171,7 @@ public class Main {
                 choice = Integer.parseInt(scanner.nextLine());
             } catch (NumberFormatException e) {
                 System.out.println("Некорректный ввод.");
+                ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                 continue;
             }
             switch (choice) {
@@ -184,6 +194,7 @@ public class Main {
                 case 3:
                     System.out.print("Введите ФИО или паспорт для поиска: ");
                     String search = scanner.nextLine();
+                    INPUT_LOG.info("Пользователь ввёл ФИО или паспорт для поиска: {}", search);
                     synchronized (clients) {
                         boolean found = false;
                         for (Client c : clients) {
@@ -216,6 +227,7 @@ public class Main {
                 choice = Integer.parseInt(scanner.nextLine());
             } catch (NumberFormatException e) {
                 System.out.println("Некорректный ввод.");
+                ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                 continue;
             }
             switch (choice) {
@@ -243,8 +255,10 @@ public class Main {
                     long clientIdSearch;
                     try {
                         clientIdSearch = Long.parseLong(scanner.nextLine());
+                        INPUT_LOG.info("Пользователь ввёл ID клиента: {}", clientIdSearch);
                     } catch (NumberFormatException e) {
                         System.out.println("Некорректный ID.");
+                        ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                         break;
                     }
                     synchronized (contracts) {
@@ -278,6 +292,7 @@ public class Main {
                 choice = Integer.parseInt(scanner.nextLine());
             } catch (NumberFormatException e) {
                 System.out.println("Некорректный ввод.");
+                ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                 continue;
             }
             switch (choice) {
@@ -288,16 +303,20 @@ public class Main {
                     int contractNum;
                     try {
                         contractNum = Integer.parseInt(scanner.nextLine());
+                        INPUT_LOG.info("Пользователь ввёл номер договора: {}", contractNum);
                     } catch (NumberFormatException e) {
                         System.out.println("Некорректный номер договора.");
+                        ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                         break;
                     }
                     System.out.print("Введите сумму платежа: ");
                     BigDecimal paymentAmount;
                     try {
                         paymentAmount = new BigDecimal(scanner.nextLine());
+                        INPUT_LOG.info("Пользователь ввёл сумму платежа: {}", paymentAmount);
                     } catch (NumberFormatException e) {
                         System.out.println("Некорректная сумма.");
+                        ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                         break;
                     }
                     processPayment(contractNum, paymentAmount);
@@ -307,8 +326,10 @@ public class Main {
                     int contractNumSearch;
                     try {
                         contractNumSearch = Integer.parseInt(scanner.nextLine());
+                        INPUT_LOG.info("Пользователь ввёл номер договора: {}", contractNumSearch);
                     } catch (NumberFormatException e) {
                         System.out.println("Некорректный номер договора.");
+                        ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                         break;
                     }
                     synchronized (contracts) {
@@ -339,6 +360,7 @@ public class Main {
         do {
             System.out.print("Введите VIN (17 символов): ");
             vin = scanner.nextLine();
+            INPUT_LOG.info("Пользователь ввёл VIN: {}", vin);
             if (vin.length() == 17 && vin.matches("^[a-zA-Z0-9]+$")) {
                 final String vinToCheck = vin;
                 boolean vinExists = cars.stream().anyMatch(c -> c.getVIN().equals(vinToCheck));
@@ -356,12 +378,14 @@ public class Main {
         do {
             System.out.print("Марка: ");
             brand = scanner.nextLine();
+            INPUT_LOG.info("Пользователь ввёл марку: {}", brand);
         } while (brand == null || brand.isEmpty());
 
         String model;
         do {
             System.out.print("Модель: ");
             model = scanner.nextLine();
+            INPUT_LOG.info("Пользователь ввёл модель: {}", model);
         } while (model == null || model.isEmpty());
 
         int year = 0;
@@ -370,8 +394,10 @@ public class Main {
             System.out.print("Год выпуска: ");
             try {
                 year = Integer.parseInt(scanner.nextLine());
+                INPUT_LOG.info("Пользователь ввёл год: {}", year);
             } catch (NumberFormatException e) {
                 System.out.println("Некорректный год.");
+                ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                 continue;
             }
             if (year >= 2000 && year <= 2025) {
@@ -389,10 +415,11 @@ public class Main {
             System.out.print("Стоимость: ");
             try {
                 price = new BigDecimal(scanner.nextLine());
+                INPUT_LOG.info("Пользователь ввёл стоимость: {}", price);
                 if (price.compareTo(BigDecimal.ZERO) > 0) {
                     rightPrice = true;
                 } else System.out.println("Стоимость должна быть больше 0!");
-            } catch (NumberFormatException _ ) {
+            } catch (NumberFormatException _) {
                 System.out.println("Ошибка: введите корректное число (например, 1000 или 1000.50)! Попробуйте снова.");
             }
         } while (!rightPrice);
@@ -410,6 +437,7 @@ public class Main {
         do {
             System.out.print("ФИО: ");
             fio = scanner.nextLine();
+            INPUT_LOG.info("Пользователь ввёл ФИО: {}", fio);
         } while (fio == null || fio.isEmpty());
 
         String passportStr;
@@ -417,6 +445,7 @@ public class Main {
         do {
             System.out.print("Паспорт (10 цифр): ");
             passportStr = scanner.nextLine();
+            INPUT_LOG.info("Пользователь ввёл паспорт: {}", passportStr);
             if (passportStr.matches("^[0-9]{10}$")) {
                 final String passportToCheck = passportStr;
                 boolean passportExists = clients.stream().anyMatch(c -> String.valueOf(c.getPassportNumber()).equals(passportToCheck));
@@ -437,6 +466,7 @@ public class Main {
         do {
             System.out.print("Телефон (+7XXXXXXXXXX): ");
             phoneNumber = scanner.nextLine();
+            INPUT_LOG.info("Пользователь ввёл номер телефона: {}", passport);
             if (phoneNumber.matches("^\\+7[0-9]{10}$")) {
                 final String phoneToCheck = phoneNumber;
                 boolean phoneExists = clients.stream().anyMatch(c -> c.getPhoneNumber().equals(phoneToCheck));
@@ -461,6 +491,7 @@ public class Main {
     private static void createContractInteractive(Scanner scanner) {
         System.out.print("Введите ID, ФИО или телефон клиента: ");
         String clientSearch = scanner.nextLine();
+        INPUT_LOG.info("Пользователь ввёл ID, ФИО или телефон клиента: {}", clientSearch);
         Client selectedClient = null;
         synchronized (clients) {
             for (Client c : clients) {
@@ -484,7 +515,7 @@ public class Main {
             for (Car c : cars) {
                 if (c.getStatus()) {
                     availableCars.add(c);
-                    System.out.println(index + ". " + c.getBrand() + " " + c.getModel() + " " + c.getYear() + " (" + c.getPrice() + " ₽)");
+                    System.out.println(index + ". " + c);
                     index++;
                 }
             }
@@ -498,8 +529,10 @@ public class Main {
         int carIndex;
         try {
             carIndex = Integer.parseInt(scanner.nextLine());
+            INPUT_LOG.info("Пользователь ввёл индекс автомобиля: {}", carIndex);
         } catch (NumberFormatException e) {
             System.out.println("Неверный выбор автомобиля!");
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
             return;
         }
         if (carIndex < 1 || carIndex > availableCars.size()) {
@@ -512,8 +545,10 @@ public class Main {
         int months;
         try {
             months = Integer.parseInt(scanner.nextLine());
+            INPUT_LOG.info("Пользователь ввёл срок (мес.): {}", months);
         } catch (NumberFormatException e) {
             System.out.println("Некорректный срок.");
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
             return;
         }
 
@@ -521,8 +556,10 @@ public class Main {
         BigDecimal firstPayment;
         try {
             firstPayment = new BigDecimal(scanner.nextLine());
+            INPUT_LOG.info("Пользователь ввёл первоначальный взнос: {}", firstPayment);
         } catch (NumberFormatException e) {
             System.out.println("Некорректная сумма взноса.");
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
             return;
         }
 
@@ -530,8 +567,10 @@ public class Main {
         int percent;
         try {
             percent = Integer.parseInt(scanner.nextLine());
+            INPUT_LOG.info("Пользователь ввёл процентную ставку: {}", percent);
         } catch (NumberFormatException e) {
             System.out.println("Некорректная ставка.");
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
             return;
         }
 
@@ -566,6 +605,7 @@ public class Main {
             }
         } catch (SQLException e) {
             System.out.println("Ошибка при сохранении графика платежей: " + e.getMessage());
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
             return;
         }
 
@@ -593,6 +633,7 @@ public class Main {
             }
         } catch (IOException e) {
             System.out.println("Ошибка при сохранении договора в файл: " + e.getMessage());
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
         }
     }
 
@@ -677,6 +718,7 @@ public class Main {
             }
         } catch (SQLException e) {
             System.out.println("Ошибка при загрузке автомобилей: " + e.getMessage());
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
         }
     }
 
@@ -692,12 +734,13 @@ public class Main {
                 int passportNumber = 0;
                 try {
                     passportNumber = Integer.parseInt(passportStr);
-                } catch (NumberFormatException ignored) { }
+                } catch (NumberFormatException ignored) {ERROR_LOG.error("Ошибка: {}", ignored.getMessage(), ignored);}
                 String phoneNumber = rs.getString("phone_number");
                 clients.add(new Client(id, fullName, passportNumber, phoneNumber));
             }
         } catch (SQLException e) {
             System.out.println("Ошибка при загрузке клиентов: " + e.getMessage());
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
         }
     }
 
@@ -750,12 +793,14 @@ public class Main {
                     }
                 } catch (SQLException e) {
                     System.out.println("Ошибка загрузки платежей для договора " + contractNumber);
+                    ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                 }
                 contract.setPayments(payments);
                 contracts.add(contract);
 
             } catch (IOException | NumberFormatException e) {
                 System.out.println("Ошибка при чтении файла договора: " + file.getName());
+                ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
             }
         }
     }
@@ -774,6 +819,7 @@ public class Main {
             pstmt.executeUpdate();
         } catch (SQLException e) {
             System.out.println("Ошибка при сохранении автомобиля: " + e.getMessage());
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
         }
     }
 
@@ -790,6 +836,7 @@ public class Main {
             pstmt.executeUpdate();
         } catch (SQLException e) {
             System.out.println("Ошибка при сохранении клиента: " + e.getMessage());
+            ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
         }
     }
 
@@ -824,6 +871,7 @@ public class Main {
                         pstmt.executeUpdate();
                     } catch (SQLException e) {
                         System.out.println("Ошибка обновления статуса платежа: " + e.getMessage());
+                        ERROR_LOG.error("Ошибка: {}", e.getMessage(), e);
                     }
                 }
                 if (!p.isStatus()) allPaid = false;
