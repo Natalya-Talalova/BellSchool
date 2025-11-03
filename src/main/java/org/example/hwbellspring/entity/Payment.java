@@ -1,5 +1,6 @@
 package org.example.hwbellspring.entity;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -30,6 +31,7 @@ public class Payment {
     private boolean status = false;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JsonBackReference
     @JoinColumn(name = "contract_number", insertable = false, updatable = false)
     private LeasingContract contract;
 }

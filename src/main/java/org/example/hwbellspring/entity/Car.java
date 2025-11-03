@@ -26,4 +26,6 @@ public class Car {
     private BigDecimal price;
 
     private boolean status = true;
+
+
 }

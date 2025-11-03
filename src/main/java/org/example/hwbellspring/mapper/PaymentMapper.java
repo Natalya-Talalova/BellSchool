@@ -7,17 +7,26 @@ import org.mapstruct.*;
 
 import java.util.List;
 
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = MappingConstants.ComponentModel.SPRING)
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface PaymentMapper {
 
-    @Mapping(target = "contractNumber", source = "contractNumber")
     @Mapping(target = "paymentNumber", ignore = true)
-    @Mapping(target = "amount", source = "amount")
-    @Mapping(target = "status", constant = "true")
+    @Mapping(target = "status", constant = "false")
+    @Mapping(target = "contract", ignore = true) // связь ставим в сервисе/слушателе
     Payment toEntity(PaymentCreateDto dto);
 
+    @Mapping(target = "contractNumber", source = "contractNumber")
+    @Mapping(target = "paymentNumber", source = "paymentNumber")
+    @Mapping(target = "amount", source = "amount")
     @Mapping(target = "paid", source = "status")
     PaymentResponseDto toResponseDto(Payment payment);
 
     List<PaymentResponseDto> toResponseDtoList(List<Payment> payments);
+
+    @AfterMapping
+    default void ensureContractNumber(@MappingTarget PaymentResponseDto dto, Payment payment) {
+        if (dto != null && payment != null && dto.getContractNumber() == 0) {
+            dto.setContractNumber(payment.getContractNumber());
+        }
+    }
 }

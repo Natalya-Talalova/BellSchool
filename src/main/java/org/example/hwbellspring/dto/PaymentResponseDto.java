@@ -8,6 +8,7 @@ import java.math.BigDecimal;
  */
 @Data
 public class PaymentResponseDto {
+    private int contractNumber;
     private int paymentNumber;
     private BigDecimal amount;
     private boolean paid;

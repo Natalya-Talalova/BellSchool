@@ -15,9 +15,7 @@ import java.io.Serializable;
 public class ClientResponseDto {
     private Long id;
     private String fullName;
-    private String passportNumber; // можно замаскировать: *******123
+    private String passportNumber;
     private String phoneNumber;
 
-    public void setPassportNumber(String s) {
-    }
 }

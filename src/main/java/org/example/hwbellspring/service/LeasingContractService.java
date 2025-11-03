@@ -6,9 +6,13 @@ import org.example.hwbellspring.dto.LeasingContractCreateDto;
 import org.example.hwbellspring.dto.LeasingContractResponseDto;
 import org.example.hwbellspring.entity.*;
 import org.example.hwbellspring.mapper.LeasingContractMapper;
-import org.example.hwbellspring.repository.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.example.hwbellspring.repository.CarRepository;
+import org.example.hwbellspring.repository.ClientRepository;
+import org.example.hwbellspring.repository.LeasingContractRepository;
+import org.example.hwbellspring.repository.PaymentRepository;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,100 +31,92 @@ public class LeasingContractService {
     private final LeasingContractRepository contractRepository;
     private final CarRepository carRepository;
     private final ClientRepository clientRepository;
-    @Autowired
+    private final PaymentRepository paymentRepository;
+
+    private final RabbitTemplate rabbitTemplate;
+
     @Qualifier("leasingContractMapperImpl")
     private final LeasingContractMapper contractMapper;
-    private final ContractFileService contractFileService;
 
-    @Transactional
-    public LeasingContractResponseDto createContract(LeasingContractCreateDto dto) {
-        log.info("Создание договора для клиента '{}' и автомобиля '{}'", dto.getClientSearch(), dto.getVin());
+    @Value("${rabbitmq.exchange.contract}")
+    private String contractExchange;
+
+    @Value("${rabbitmq.routing-key.contract}")
+    private String contractRoutingKey;
+
+    public void sendContractToQueue(LeasingContractCreateDto dto) {
+        log.info("Preparing contract for queue: vin={}, clientSearch={}", dto.getVin(), dto.getClientSearch());
 
         Client client = clientRepository.search(dto.getClientSearch(), dto.getClientSearch(), dto.getClientSearch())
                 .stream().findFirst()
-                .orElseThrow(() -> {
-                    log.warn("Клиент '{}' не найден", dto.getClientSearch());
-                    return new ResponseStatusException(HttpStatus.NOT_FOUND, "Клиент не найден");
-                });
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Клиент не найден"));
 
         Car car = carRepository.findById(dto.getVin())
                 .filter(Car::isStatus)
-                .orElseThrow(() -> {
-                    log.warn("Автомобиль '{}' недоступен", dto.getVin());
-                    return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Автомобиль недоступен");
-                });
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Автомобиль недоступен"));
 
         BigDecimal credit = car.getPrice().subtract(dto.getFirstPayment());
         if (credit.compareTo(BigDecimal.ZERO) <= 0) {
-            log.warn("Первоначальный взнос {} больше или равен стоимости автомобиля {}", dto.getFirstPayment(), car.getPrice());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Взнос ≥ стоимости авто");
         }
 
         BigDecimal monthlyPayment = calculateMonthlyPayment(credit, dto.getPercent(), dto.getMonths());
-        int contractNumber = contractRepository.findAll().size() + 1;
-
-        log.info("Генерируем номер договора: {}", contractNumber);
+        int contractNumber = (int) (contractRepository.count() + 1);
 
         LeasingContract contract = contractMapper.toEntity(dto);
         contract.setContractNumber(contractNumber);
         contract.setCar(car);
         contract.setClient(client);
         contract.setMonthlyPayment(monthlyPayment);
+        contract.setMonth(dto.getMonths());
+        contract.setFirstPayment(dto.getFirstPayment());
+        contract.setPercent(dto.getPercent());
+        contract.setStatus(true);
 
         List<Payment> payments = new ArrayList<>();
         for (int i = 1; i <= dto.getMonths(); i++) {
-            Payment p = Payment.builder()
-                    .contractNumber(contractNumber)
-                    .paymentNumber(i)
-                    .amount(monthlyPayment)
-                    .status(false)
-                    .contract(contract)
-                    .build();
+            Payment p = new Payment();
+            p.setContractNumber(contractNumber);
+            p.setPaymentNumber(i);
+            p.setAmount(monthlyPayment);
+            p.setStatus(false);
+            p.setContract(contract);
             payments.add(p);
         }
         contract.setPayments(payments);
 
-        car.setStatus(false);
-        carRepository.save(car);
+        rabbitTemplate.convertAndSend(contractExchange, contractRoutingKey, contract);
+        log.info("Contract {} sent to queue with {} payments", contractNumber, payments.size());
+    }
 
-        contract = contractRepository.save(contract);
-        log.info("Договор {} успешно создан и сохранён в БД и файле с {} платежами", contractNumber, payments.size());
-
-        return contractMapper.toResponseDto(contract);
+    // для синхронки
+    @Transactional
+    public LeasingContractResponseDto createContractSync(LeasingContractCreateDto dto) {
+        sendContractToQueue(dto);
+        return contractMapper.toResponseDto(contractMapper.toEntity(dto));
     }
 
     @Transactional
     public void closeContract(int contractNumber) {
-        log.info("Попытка закрыть договор {}", contractNumber);
-
         LeasingContract contract = contractRepository.findById(contractNumber)
-                .orElseThrow(() -> {
-                    log.warn("Договор {} не найден", contractNumber);
-                    return new ResponseStatusException(HttpStatus.NOT_FOUND, "Договор не найден");
-                });
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Договор не найден"));
 
         if (!contract.isStatus()) {
-            log.warn("Договор {} уже закрыт", contractNumber);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Договор уже закрыт");
         }
 
         boolean allPaid = contract.getPayments().stream().allMatch(Payment::isStatus);
         if (!allPaid) {
-            log.warn("Договор {} содержит неоплаченные платежи", contractNumber);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Есть неоплаченные платежи");
         }
 
         contract.setStatus(false);
         contract.getCar().setStatus(true);
         contractRepository.save(contract);
-
-        log.info("Договор {} успешно закрыт", contractNumber);
     }
-
 
     @Transactional(readOnly = true)
     public List<LeasingContractResponseDto> getActiveContracts() {
-        log.info("Получение списка активных договоров");
         return contractRepository.findByStatusTrue().stream()
                 .map(contractMapper::toResponseDto)
                 .toList();
@@ -128,7 +124,6 @@ public class LeasingContractService {
 
     @Transactional(readOnly = true)
     public List<LeasingContractResponseDto> getContractsByClient(Long clientId) {
-        log.info("Получение договоров для клиента id={}", clientId);
         return contractRepository.findByClientId(clientId).stream()
                 .map(contractMapper::toResponseDto)
                 .toList();

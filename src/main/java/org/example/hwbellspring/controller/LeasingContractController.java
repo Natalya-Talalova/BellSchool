@@ -22,11 +22,10 @@ public class LeasingContractController {
     private final LeasingContractService contractService;
 
     @PostMapping
-    @Operation(summary = "Создать договор", description = "Клиент ищется по ФИО/паспорту/телефону")
-    public ResponseEntity<LeasingContractResponseDto> createContract(
-            @Valid @RequestBody LeasingContractCreateDto dto) {
-        LeasingContractResponseDto response = contractService.createContract(dto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    @Operation(summary = "Создать договор (асинхронно)", description = "Клиент ищется по ФИО/паспорту/телефону; договор отправляется в очередь и обрабатывается асинхронно")
+    public ResponseEntity<Void> createContract(@Valid @RequestBody LeasingContractCreateDto dto) {
+        contractService.sendContractToQueue(dto);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).build();
     }
 
     @GetMapping("/active")

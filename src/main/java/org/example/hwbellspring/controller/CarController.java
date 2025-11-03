@@ -6,6 +6,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.hwbellspring.dto.CarCreateDto;
 import org.example.hwbellspring.dto.CarResponseDto;
+import org.example.hwbellspring.entity.Car;
+import org.example.hwbellspring.mapper.CarMapper;
 import org.example.hwbellspring.service.CarService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,12 +22,13 @@ import java.util.List;
 public class CarController {
 
     private final CarService carService;
+    private final CarMapper carMapper;
 
     @PostMapping
-    @Operation(summary = "Добавить автомобиль", description = "VIN должен быть уникальным")
-    public ResponseEntity<CarResponseDto> createCar(@Valid @RequestBody CarCreateDto dto) {
-        CarResponseDto response = carService.createCar(dto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    @Operation(summary = "Добавить автомобиль (асинхронно)", description = "VIN должен быть уникальным. Данные отправляются в очередь и обрабатываются асинхронно.")
+    public ResponseEntity<Void> createCar(@Valid @RequestBody CarCreateDto dto) {
+        carService.sendCarToQueue(dto);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).build(); // 202 Accepted
     }
 
     @GetMapping
@@ -47,5 +50,13 @@ public class CarController {
             @RequestParam(required = false) String model,
             @RequestParam(required = false) Integer year) {
         return ResponseEntity.ok(carService.searchCars(brand, model, year));
+    }
+
+    @GetMapping("/{vin}")
+    @Operation(summary = "Поиск авто", description = "По VIN")
+    public ResponseEntity<CarResponseDto> getVinCar(@PathVariable String vin) {
+        Car car = carService.findByVin(vin);
+        if (car == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        else return ResponseEntity.ok(carMapper.toResponseDto(car));
     }
 }

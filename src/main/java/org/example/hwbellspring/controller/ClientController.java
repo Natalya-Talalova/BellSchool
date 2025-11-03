@@ -22,10 +22,10 @@ public class ClientController {
     private final ClientService clientService;
 
     @PostMapping
-    @Operation(summary = "Добавить клиента")
-    public ResponseEntity<ClientResponseDto> createClient(@Valid @RequestBody ClientCreateDto dto) {
-        ClientResponseDto response = clientService.createClient(dto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    @Operation(summary = "Добавить клиента (асинхронно)")
+    public ResponseEntity<Void> createClient(@Valid @RequestBody ClientCreateDto dto) {
+        clientService.sendClientToQueue(dto);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).build();
     }
 
     @GetMapping("/search")
@@ -39,6 +39,4 @@ public class ClientController {
     public ResponseEntity<List<ClientResponseDto>> getAllClients() {
         return ResponseEntity.ok(clientService.getAllClients());
     }
-
-
 }
